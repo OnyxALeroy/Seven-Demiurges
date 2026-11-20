@@ -8,9 +8,24 @@ dependencies {
   api "com.badlogicgames.gdx:gdx:$gdxVersion"
   api "com.github.libgdx:box2dlights:$box2dlightsVersion"
 
+  testImplementation platform("org.junit:junit-bom:5.11.4")
+  testImplementation "org.junit.jupiter:junit-jupiter"
+  testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+
   if(enableGraalNative == 'true') {
     implementation "io.github.berstanio:gdx-svmhelper-annotations:$graalHelperVersion"
   }
+}
+
+test {
+  useJUnitPlatform()
+}
+
+tasks.register('battleTest') {
+  group = 'verification'
+  description = 'Alias de test (combat/BattleManager)'
+
+  dependsOn test
 }
 
 jar {

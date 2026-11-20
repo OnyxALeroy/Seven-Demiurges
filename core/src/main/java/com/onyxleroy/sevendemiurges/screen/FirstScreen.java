@@ -1,7 +1,12 @@
-package com.onyxleroy.sevendemiurges;
+package com.onyxleroy.sevendemiurges.screen;
 
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
@@ -15,6 +20,7 @@ import com.onyxleroy.sevendemiurges.world.WorldMap;
 public class FirstScreen implements Screen {
     private SpriteBatch batch;
     private OrthographicCamera camera;
+    private BitmapFont hintFont;
     private TiledMap tiledMap;
     private OrthogonalTiledMapRenderer mapRenderer;
 
@@ -33,6 +39,9 @@ public class FirstScreen implements Screen {
     @Override
     public void show() {
         batch = new SpriteBatch();
+        camera = new OrthographicCamera();
+        camera.setToOrtho(false, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        hintFont = new BitmapFont();
 
         MapData mapData = new MapData();
         mapData.tilesetPath = "tilesets/red.png";
@@ -44,9 +53,19 @@ public class FirstScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
+            ((Game) Gdx.app.getApplicationListener()).setScreen(new BattleScreen());
+            dispose();
+            return;
+        }
+
         ScreenUtils.clear(0, 0, 0, 1);
+        camera.update();
+        batch.setProjectionMatrix(camera.combined);
         batch.begin();
-        worldMap.render(batch, 0.0f , 0.0f);
+        worldMap.render(batch, 0.0f, 0.0f);
+        hintFont.setColor(Color.WHITE);
+        hintFont.draw(batch, "Appuie sur B pour lancer un combat", 16f, Gdx.graphics.getHeight() - 16f);
         batch.end();
     }
 
@@ -74,6 +93,8 @@ public class FirstScreen implements Screen {
 
     @Override
     public void dispose() {
+        if (hintFont != null) hintFont.dispose();
+        if (batch != null) batch.dispose();
         if (tiledMap != null) tiledMap.dispose();
         tilesetManager.dispose();
         if (mapRenderer != null) mapRenderer.dispose();

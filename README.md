@@ -27,7 +27,11 @@ Useful Gradle tasks and flags:
 - `idea`: generates IntelliJ project data.
 - `lwjgl3:jar`: builds application's runnable jar, which can be found at `lwjgl3/build/libs`.
 - `lwjgl3:run`: starts the application.
-- `test`: runs unit tests (if any).
+- `test`: runs unit tests (JUnit 5).
+
+## Combat
+
+Le système de tour par tour à notches est décrit dans [`docs/turn-based-system.md`](docs/turn-based-system.md). Son architecture technique est détaillée dans [`docs/turn-based-system-technical.md`](docs/turn-based-system-technical.md).
 
 Note that most tasks that are not specific to a single project can be run with `name:` prefix, where the `name` should be replaced with the ID of a specific project.
 For example, `core:clean` removes `build` folder only from the `core` project.
