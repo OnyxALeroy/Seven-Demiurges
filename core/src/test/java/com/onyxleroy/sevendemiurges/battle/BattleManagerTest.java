@@ -110,7 +110,7 @@ class BattleManagerTest {
     }
 
     @Test
-    void resolvesSameNotchActionsInPlanningOrder() {
+    void resolvesEqualTimeActionsInPlanningOrderWhenSpeedsMatch() {
         BattleData data = new BattleData();
         Combatant hero1 = new Combatant("h1", "Hero 1", 30, 10, true);
         Combatant hero2 = new Combatant("h2", "Hero 2", 30, 10, true);
@@ -206,11 +206,52 @@ class BattleManagerTest {
         assertEquals(90, hero.getCurrentHp());
     }
 
+    @Test
+    void fasterEntityResolvesFirstWhenTimesAreEqual() {
+        BattleData data = new BattleData();
+        Combatant fast = new Combatant("fast", "Fast", 50, 12, true);
+        Combatant slow = new Combatant("slow", "Slow", 50, 8, true);
+        Combatant enemy = new Combatant("e", "Enemy", 200, 5, false);
+        data.addParty(fast);
+        data.addParty(slow);
+        data.addEnemy(enemy);
+        BattleManager manager = new BattleManager(data, BattleConfig.defaults());
+        manager.startBattle();
+
+        TurnPlan fastPlan = new TurnPlan(fast);
+        fastPlan.add(BattleAction.attack("A", 3, 5), enemy, manager.budgetOf(fast));
+        TurnPlan slowPlan = new TurnPlan(slow);
+        slowPlan.add(BattleAction.attack("B", 2, 5), enemy, manager.budgetOf(slow));
+        manager.submitPlans(Map.of(fast, fastPlan, slow, slowPlan, enemy, new TurnPlan(enemy)));
+
+        advance(manager, 2f);
+
+        List<BattleEntity> resolvedActors = manager.drainEvents().stream()
+            .filter(event -> event.type() == BattleEvent.Type.ACTION_RESOLVED)
+            .map(BattleEvent::actor)
+            .toList();
+        assertEquals(List.of(fast, slow), resolvedActors);
+    }
+
+    @Test
+    void rejectsPlanBeyondSpeedBudget() {
+        Combatant hero = new Combatant("h", "Hero", 30, 8, true);
+        Combatant brute = new Combatant("e", "Brute", 30, 4, false);
+        BattleManager manager = simpleBattle(hero, brute);
+        manager.startBattle();
+
+        TurnPlan brutePlan = new TurnPlan(brute);
+        brutePlan.add(BattleAction.attack("Lourd", 4, 10), hero, 7);
+
+        assertThrows(IllegalArgumentException.class,
+            () -> manager.submitPlans(Map.of(hero, new TurnPlan(hero), brute, brutePlan)));
+    }
+
     private record TimingSetup(BattleManager manager, Combatant hero, Combatant enemy) {}
 
     private TimingSetup timingSetup() {
         BattleData data = new BattleData();
-        Combatant hero = new Combatant("h", "Hero", 100, 10, true);
+        Combatant hero = new Combatant("h", "Hero", 100, 8, true);
         Combatant enemy = new Combatant("e", "Enemy", 100, 5, false);
         data.addParty(hero);
         data.addEnemy(enemy);

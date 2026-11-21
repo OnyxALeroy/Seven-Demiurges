@@ -8,10 +8,11 @@ import java.util.Map;
 
 /** Construit des plans déterministes pour les ennemis : aucune entrée, aucun bonus. */
 public final class AIController {
-    public Map<BattleEntity, TurnPlan> buildPlans(BattleData data, int maxNotches) {
+    public Map<BattleEntity, TurnPlan> buildPlans(BattleData data, BattleConfig config) {
         Map<BattleEntity, TurnPlan> plans = new LinkedHashMap<>();
         for (BattleEntity enemy : data.getEnemies()) {
             if (!enemy.isAlive()) continue;
+            int maxNotches = config.budgetFor(enemy.getSpeed());
             TurnPlan plan = new TurnPlan(enemy);
             while (true) {
                 BattleEntity target = firstLiving(data.getParty());

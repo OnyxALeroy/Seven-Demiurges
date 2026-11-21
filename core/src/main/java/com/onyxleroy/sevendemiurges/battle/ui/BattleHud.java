@@ -19,6 +19,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -140,7 +141,7 @@ public final class BattleHud extends Table {
         if (targets.isEmpty()) return;
         BattleEntity target = targets.get(Math.floorMod(targetIndex, targets.size()));
         TurnPlan plan = plans.get(hero);
-        if (!plan.add(currentAction(), target, manager.getConfig().notchesPerTurn())) {
+        if (!plan.add(currentAction(), target, manager.budgetOf(hero))) {
             pushLog("Budget insuffisant pour " + currentAction().label());
         }
     }
@@ -153,7 +154,7 @@ public final class BattleHud extends Table {
             return;
         }
         Map<BattleEntity, TurnPlan> all = new LinkedHashMap<>(plans);
-        all.putAll(ai.buildPlans(manager.getData(), manager.getConfig().notchesPerTurn()));
+        all.putAll(ai.buildPlans(manager.getData(), manager.getConfig()));
         manager.submitPlans(all);
         pushLog("Resolution du tour " + manager.getTurn());
     }
@@ -209,7 +210,7 @@ public final class BattleHud extends Table {
 
     private String buildTimeline() {
         int current = manager.getState() == BattleManager.State.RESOLVING ? manager.getCurrentNotch() : 0;
-        StringBuilder builder = new StringBuilder("Notches : ");
+        StringBuilder builder = new StringBuilder("Repères : ");
         for (int notch = 1; notch <= manager.getConfig().notchesPerTurn(); notch++) {
             builder.append(notch == current ? "[>" + notch + "<]" : "[ " + notch + " ]").append(' ');
         }
@@ -235,7 +236,7 @@ public final class BattleHud extends Table {
         return "Planification de " + hero.getName() + " - 1/2/3 action | <-/-> cible | Entree ajouter | Espace valider | Retour arriere effacer\n"
             + "Action : " + currentAction().label() + " (" + currentAction().notchCost() + " notches)"
             + " | Cible : " + targetName
-            + " | Budget : " + plan.getUsedNotches() + "/" + manager.getConfig().notchesPerTurn();
+            + " | Budget : " + plan.getUsedNotches() + "/" + manager.budgetOf(hero);
     }
 
     private String openWindowNames() {
@@ -291,13 +292,15 @@ public final class BattleHud extends Table {
     private String describePlan(TurnPlan plan) {
         if (plan == null || plan.getRequests().isEmpty()) return "attend";
         StringBuilder builder = new StringBuilder();
-        int cursor = 1;
+        int speed = plan.getOwner().getSpeed();
+        int cumulative = 0;
         for (TurnPlan.Request request : plan.getRequests()) {
-            int end = cursor + request.action().notchCost() - 1;
+            int next = cumulative + request.action().notchCost();
             if (builder.length() > 0) builder.append(" | ");
             builder.append(request.action().label()).append(" -> ").append(request.target().getName())
-                .append(" (").append(cursor).append('-').append(end).append(')');
-            cursor = end + 1;
+                .append(" (").append(seconds(manager.getConfig().endTime(cumulative, speed)))
+                .append("->").append(seconds(manager.getConfig().endTime(next, speed))).append(')');
+            cumulative = next;
         }
         return builder.toString();
     }
@@ -308,9 +311,14 @@ public final class BattleHud extends Table {
             if (intent.getActor() != actor) continue;
             if (builder.length() > 0) builder.append(" | ");
             builder.append(intent.getAction().label()).append(" -> ").append(intent.getTarget().getName())
-                .append(" (").append(intent.getStartNotch()).append('-').append(intent.getEndNotch()).append(')');
+                .append(" (").append(seconds(intent.getStartTime()))
+                .append("->").append(seconds(intent.getEndTime())).append(')');
             if (intent.isResolved()) builder.append(" [fait]");
         }
         return builder.toString();
+    }
+
+    private String seconds(float value) {
+        return String.format(Locale.ROOT, "%.2fs", value);
     }
 }

@@ -5,6 +5,7 @@ import com.onyxleroy.sevendemiurges.data.BattleData;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -73,16 +74,20 @@ public final class BattleManager {
             TurnPlan plan = plans.get(entity);
             if (plan == null) throw new IllegalArgumentException("Missing plan for " + entity.getName());
             if (plan.getOwner() != entity) throw new IllegalArgumentException("Plan owner mismatch for " + entity.getName());
-            if (plan.getUsedNotches() > config.notchesPerTurn()) {
+            if (plan.getUsedNotches() > budgetOf(entity)) {
                 throw new IllegalArgumentException("Plan exceeds notch budget for " + entity.getName());
             }
-            List<ActionIntent> entityIntents = plan.buildIntents(config.notchesPerTurn());
+            List<ActionIntent> entityIntents = plan.buildIntents(config, entity.getSpeed());
             for (ActionIntent intent : entityIntents) {
                 validateIntent(intent);
             }
             built.addAll(entityIntents);
         }
 
+        built.sort(Comparator
+            .comparingDouble((ActionIntent intent) -> intent.getEndTime())
+            .thenComparing((left, right) -> Integer.compare(
+                right.getActor().getSpeed(), left.getActor().getSpeed())));
         this.intents = built;
         this.state = State.RESOLVING;
     }
@@ -143,7 +148,7 @@ public final class BattleManager {
     private ActionIntent findOpenIntent(BattleEntity actor, float time) {
         for (ActionIntent intent : intents) {
             if (intent.isResolved() || intent.getActor() != actor) continue;
-            float resolveTime = config.notchTime(intent.getEndNotch());
+            float resolveTime = intent.getEndTime();
             if (Math.abs(time - resolveTime) <= config.windowHalfWidth()) {
                 return intent;
             }
@@ -152,7 +157,7 @@ public final class BattleManager {
     }
 
     private BonusTier tierFor(float time, ActionIntent intent) {
-        float offset = Math.abs(time - config.notchTime(intent.getEndNotch()));
+        float offset = Math.abs(time - intent.getEndTime());
         float perfect = config.windowHalfWidth() * config.perfectRatio();
         return offset <= perfect ? BonusTier.PERFECT : BonusTier.GOOD;
     }
@@ -161,7 +166,7 @@ public final class BattleManager {
         Set<ActionIntent> stillOpen = new HashSet<>();
         for (ActionIntent intent : intents) {
             if (intent.isResolved() || !intent.getActor().isPlayerControlled() || !intent.getActor().isAlive()) continue;
-            float resolveTime = config.notchTime(intent.getEndNotch());
+            float resolveTime = intent.getEndTime();
             if (Math.abs(now - resolveTime) <= config.windowHalfWidth()) {
                 stillOpen.add(intent);
                 if (!openWindows.contains(intent)) {
@@ -185,7 +190,7 @@ public final class BattleManager {
                 intent.markResolved();
                 continue;
             }
-            if (now < config.notchTime(intent.getEndNotch())) continue;
+            if (now < intent.getEndTime()) continue;
 
             if (!intent.getTarget().isAlive()) {
                 BattleEntity replacement = findReplacement(intent);
@@ -277,6 +282,11 @@ public final class BattleManager {
 
     public BattleConfig getConfig() {
         return config;
+    }
+
+    /** Budget de notches d'une entité pour le tour courant, dérivé de sa vitesse. */
+    public int budgetOf(BattleEntity entity) {
+        return config.budgetFor(entity.getSpeed());
     }
 
     public BattleData getData() {

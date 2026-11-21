@@ -2,7 +2,7 @@ package com.onyxleroy.sevendemiurges.battle;
 
 import java.util.Objects;
 
-/** Entité de combat. La vitesse est conservée mais n'intervient pas encore dans le système à notches. */
+/** Entité de combat. La vitesse fixe le rythme auquel l'entité gagne des notches. */
 public abstract class BattleEntity {
     private final String id;
     protected String name;
@@ -17,6 +17,7 @@ public abstract class BattleEntity {
 
     public BattleEntity(String id, String name, int maxHp, int speed, boolean playerControlled) {
         if (maxHp <= 0) throw new IllegalArgumentException("maxHp must be positive");
+        if (speed <= 0) throw new IllegalArgumentException("speed must be positive");
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
         this.maxHp = maxHp;

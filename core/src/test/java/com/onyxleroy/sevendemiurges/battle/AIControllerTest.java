@@ -23,14 +23,15 @@ class AIControllerTest {
     @Test
     void buildsAPlanForEachLivingEnemy() {
         BattleData data = battle();
+        BattleConfig config = BattleConfig.defaults();
 
-        Map<BattleEntity, TurnPlan> plans = new AIController().buildPlans(data, 7);
+        Map<BattleEntity, TurnPlan> plans = new AIController().buildPlans(data, config);
 
         assertEquals(2, plans.size());
         for (BattleEntity enemy : data.getEnemies()) {
             TurnPlan plan = plans.get(enemy);
             assertTrue(plan.getUsedNotches() > 0);
-            assertTrue(plan.getUsedNotches() <= 7);
+            assertTrue(plan.getUsedNotches() <= config.budgetFor(enemy.getSpeed()));
             for (TurnPlan.Request request : plan.getRequests()) {
                 assertTrue(data.getParty().contains(request.target()));
             }
@@ -42,7 +43,7 @@ class AIControllerTest {
         BattleData data = battle();
         data.getEnemies().get(0).takeDamage(999);
 
-        Map<BattleEntity, TurnPlan> plans = new AIController().buildPlans(data, 7);
+        Map<BattleEntity, TurnPlan> plans = new AIController().buildPlans(data, BattleConfig.defaults());
 
         assertFalse(plans.containsKey(data.getEnemies().get(0)));
         assertTrue(plans.containsKey(data.getEnemies().get(1)));

@@ -2,22 +2,26 @@ package com.onyxleroy.sevendemiurges.battle;
 
 import java.util.Objects;
 
-/** Une action planifiée, avec sa position et son état d'exécution sur la timeline. */
+/** Une action planifiée, avec sa position temporelle et son état d'exécution. */
 public final class ActionIntent {
     private final BattleEntity actor;
     private final BattleAction action;
-    private final int startNotch;
-    private final int endNotch;
+    private final float startTime;
+    private final float endTime;
     private BattleEntity target;
     private BonusTier bonus;
     private boolean resolved;
 
-    public ActionIntent(BattleEntity actor, BattleAction action, BattleEntity target, int startNotch, int endNotch) {
+    public ActionIntent(BattleEntity actor, BattleAction action, BattleEntity target,
+                        float startTime, float endTime) {
         this.actor = Objects.requireNonNull(actor, "actor");
         this.action = Objects.requireNonNull(action, "action");
         this.target = Objects.requireNonNull(target, "target");
-        this.startNotch = startNotch;
-        this.endNotch = endNotch;
+        if (startTime < 0f || endTime < startTime) {
+            throw new IllegalArgumentException("Invalid action timing");
+        }
+        this.startTime = startTime;
+        this.endTime = endTime;
     }
 
     public BattleEntity getActor() {
@@ -36,12 +40,12 @@ public final class ActionIntent {
         this.target = Objects.requireNonNull(target, "target");
     }
 
-    public int getStartNotch() {
-        return startNotch;
+    public float getStartTime() {
+        return startTime;
     }
 
-    public int getEndNotch() {
-        return endNotch;
+    public float getEndTime() {
+        return endTime;
     }
 
     public BonusTier getBonus() {

@@ -47,17 +47,23 @@ public final class TurnPlan {
         return true;
     }
 
-    /** Convertit la file en intents datés : les actions s'enchaînent sans chevauchement. */
-    public List<ActionIntent> buildIntents(int maxNotches) {
+    /** Convertit la file en intents datés selon le rythme d'accrétion de l'entité. */
+    public List<ActionIntent> buildIntents(BattleConfig config, int speed) {
+        Objects.requireNonNull(config, "config");
+        int budget = config.budgetFor(speed);
+        if (usedNotches > budget) {
+            throw new IllegalStateException("TurnPlan exceeds the notch budget");
+        }
         List<ActionIntent> intents = new ArrayList<>();
-        int cursor = 1;
+        int cumulative = 0;
         for (Request request : requests) {
-            int end = cursor + request.action().notchCost() - 1;
-            if (end > maxNotches) {
+            int next = cumulative + request.action().notchCost();
+            if (next > budget) {
                 throw new IllegalStateException("TurnPlan exceeds the notch budget");
             }
-            intents.add(new ActionIntent(owner, request.action(), request.target(), cursor, end));
-            cursor = end + 1;
+            intents.add(new ActionIntent(owner, request.action(), request.target(),
+                config.endTime(cumulative, speed), config.endTime(next, speed)));
+            cumulative = next;
         }
         return intents;
     }
