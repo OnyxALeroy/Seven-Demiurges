@@ -1,52 +1,91 @@
-# Système de combat à notches
+# Combat à tour par tour et notches
 
-Pour l'implémentation en code, voir [`turn-based-system-technical.md`](turn-based-system-technical.md).
+Ce guide explique les règles visibles en jeu. Pour leur implémentation, voir le [guide technique](turn-based-system-technical.md).
 
-## Principe
+## L'idée en bref
 
-Un tour dure **7 notches de référence**, soit 4,2 s d'accrétion plus une queue de 0,12 s pour la dernière fenêtre d'input. Chaque entité (joueur ou IA) gagne des notches à un rythme continu proportionnel à sa `speed` : une vitesse de référence `R = 8` gagne une notch par tranche de 0,6 s. Le budget d'une entité pour le tour est `floor(7 * speed / 8)`, plafonné à ce qu'elle peut réellement accumuler. Les actions de toutes les entités s'exécutent sur une timeline commune continue.
+Chaque tour comporte deux temps :
 
-## Déroulé d'un tour
+1. **Planifier** les actions de chaque personnage et leurs cibles.
+2. **Regarder la résolution** sur une timeline commune et appuyer au bon moment pour obtenir un bonus.
 
-1. **Planification** : le joueur choisit, pour chacun de ses personnages, une séquence d'actions et leurs cibles. L'IA construit les plans ennemis de la même manière. La file est plafonnée au budget de l'entité ; aucune action ne peut être modifiée ensuite.
-2. **Résolution** : une action de coût cumulé `C` a son instant de timing à `C * 0.6 * 8 / speed`. Son effet est appliqué à la fermeture de la fenêtre de timing, soit 120 ms après cet instant. Un personnage ne peut pas entamer une nouvelle action avant la fin de la précédente. Les repères de 0,6 s restent affichés, mais les actions se placent librement entre eux.
-3. **Input** : une fenêtre de ~240 ms centrée sur l'instant de timing d'une action joueur. Une touche est associée à chaque personnage jouable (3 ou 4). Le premier appui valide dans toute la fenêtre attribue un palier de bonus.
-4. **Fin de tour** : à la fin de la durée fixe du tour, on recommence une phase de planification, sauf si une équipe est éteinte.
+Les plans sont verrouillés au début de la résolution. Le timing améliore une action, mais ne l'annule jamais.
+
+## Les notches et la vitesse
+
+Une **notch** est une unité de coût d'action — pas une image ni une touche à presser. Les actions consomment un nombre entier de notches, et la vitesse d'un combattant détermine son budget ainsi que le moment où ses actions arrivent.
+
+Les valeurs de référence sont :
+
+- **7 notches** dans un tour de référence ;
+- **0,6 seconde** par notch de référence, soit 4,2 secondes d'accrétion ;
+- **vitesse de référence 8** : un combattant à cette vitesse dispose de 7 notches.
+
+Le budget est `floor(7 × vitesse / 8)`. Par exemple, une vitesse de 12 donne 10 notches ; une vitesse de 4 en donne 3. La durée d'un tour est de **4,32 secondes** : les 0,12 seconde finales permettent de terminer la fenêtre de timing de la dernière action.
+
+## Déroulement d'un tour
+
+### 1. Planification
+
+Le joueur choisit les actions de chacun de ses personnages vivants, dans l'ordre, puis confirme le plan. Chaque action a un coût et une cible ; le coût total ne peut pas dépasser le budget du personnage. Dans le prototype, `Coup rapide` coûte 2 notches, `Frappe lourde` 4 et `Soin` 3. L'IA prépare ensuite les plans ennemis. Une fois la résolution lancée, les choix ne sont plus modifiables.
+
+### 2. Timing et résolution
+
+Les actions prennent place sur une timeline partagée. Pour une action qui termine un cumul de `C` notches, son **instant de timing** est :
+
+```text
+instant de timing = C × 0,6 × 8 / vitesse  (secondes)
+```
+
+Une fenêtre de **240 ms**, centrée sur cet instant, s'ouvre pour les actions des personnages joueurs. L'effet de toutes les actions est appliqué à la fermeture de la fenêtre, environ **120 ms après son centre** (au premier pas de simulation qui suit). Attendre sa fermeture permet de prendre en compte un appui dans toute la fenêtre et de préserver l'ordre des actions simultanées.
+
+### 3. Fin du tour
+
+Après 4,32 secondes, un nouveau tour commence avec une nouvelle phase de planification. Le combat s'arrête si tous les membres d'une équipe sont K.-O.
 
 ## Bonus de timing
 
-Le timing ne fait que **bonus** : l'action résout toujours, même sans input.
+Le premier appui valide de la touche du personnage pendant sa fenêtre fixe le bonus :
 
-- `PERFECT` : appui dans les 40 % centraux de la fenêtre, multiplicateur x1.5.
-- `GOOD` : appui ailleurs dans la fenêtre, multiplicateur x1.2.
-- `MISS` : aucun appui ou appui hors fenêtre, multiplicateur x1.0.
+| Résultat | Moment de l'appui | Effet |
+|---|---|---:|
+| `PERFECT` | Dans les 40 % centraux de la fenêtre (±48 ms autour du centre) | ×1,5 |
+| `GOOD` | Dans le reste de la fenêtre | ×1,2 |
+| `MISS` | Aucun appui valide | ×1,0 |
 
-L'IA n'a **aucun input et aucun bonus** : ses actions résolvent toujours à l'effet de base (`NONE`). Aucun hasard n'intervient dans la simulation.
+Un appui hors fenêtre est ignoré. L'action se produit quand même avec l'effet de base si aucun appui valide n'est reçu. Les ennemis n'ont pas d'entrée de timing et ne reçoivent aucun bonus (`NONE`). Le combat n'utilise pas de hasard.
 
-## Règles de résolution
+## Exemple : une action de coût 3
 
-- Deux actions qui résolvent au même instant sont traitées par **vitesse décroissante**, puis par ordre d'insertion (équipe joueur d'abord, puis ennemis) en cas d'égalité.
-- Si l'acteur meurt avant la fin de son action, l'action est annulée.
-- Si la cible meurt avant la résolution, une autre cible vivante du même type est choisie ; à défaut, l'action est annulée.
-- Une action coûtant plus que le budget restant ne peut pas être planifiée.
-- Une bataille sans ennemis ni alliés ne peut pas être gagnée par défaut : la partie démarre avec des effectifs non vides.
+Le tableau distingue **l'instant de timing** de l'échéance théorique de l'effet. Le moteur applique l'effet au premier pas de simulation qui suit cette échéance. Les budgets indiqués sont ceux du tour entier.
 
-## Exemple avec les personnages de démonstration
+| Combattant | Vitesse | Budget | Instant de timing | Échéance de l'effet |
+|---|---:|---:|---:|---:|
+| Cyr | 12 | 10 | 1,20 s | 1,32 s |
+| Aria | 10 | 8 | 1,44 s | 1,56 s |
+| Bram | 8 | 7 | 1,80 s | 1,92 s |
+| Gobelin | 6 | 5 | 2,40 s | 2,52 s |
+| Brute | 4 | 3 | 3,60 s | 3,72 s |
 
-Avec `R = 8` et une action de coût 3 :
+Une vitesse plus élevée donne donc un budget supérieur et fait arriver les actions plus tôt.
 
-- Cyr (`speed` 12) : budget 10, résolution en 1,20 s.
-- Aria (`speed` 10) : budget 8, résolution en 1,44 s.
-- Bram (`speed` 8) : budget 7, résolution en 1,80 s.
-- Gobelin (`speed` 6) : budget 5, résolution en 2,40 s.
-- Brute (`speed` 4) : budget 3, résolution en 3,60 s.
+## Cibles et ordre de résolution
 
-## Architecture
+- Si deux actions ont le même instant de timing, la plus rapide résout en premier ; en cas d'égalité, l'ordre de planification départage (groupe joueur, puis ennemis).
+- Si l'acteur est K.-O. avant l'application de son effet, son action est annulée.
+- Si une cible alliée ou ennemie choisie est K.-O., l'action vise le premier membre vivant du même camp. Une action sur soi-même garde l'acteur comme cible. Si aucune cible appropriée n'est disponible, l'action est annulée.
 
-- **Simulation** (`battle/`) : indépendante de libGDX, avance par `update(delta)` avec sous-pas fixes, émet des événements. Testable en JUnit sans écran.
-- **Présentation** (`screen/`, `battle/ui/`) : Scene2D + skin construit en code, timeline de repères, instants d'action en secondes, fenêtres d'input, PV et rappel des touches.
-- `NotchClock` ne fait plus que cadencer les repères et la fin de tour ; le rythme des actions vient de `BattleConfig.notchRate(speed)`.
+## Tester le combat
 
-## Paramètres
+Depuis la racine du dépôt, lancer `./gradlew lwjgl3:run`, puis appuyer sur **B** à l'écran initial.
 
-Définis dans `BattleConfig` : nombre de notches de référence (7), durée d'une notch (0,6 s), largeur de la fenêtre d'input (0,24 s), ratio `PERFECT` (0,4) et vitesse de référence (8). La durée d'un tour reste `7 * 0.6 + 0.12` s ; le budget de chaque entité est calculé à partir de sa vitesse et de `referenceSpeed`.
+| Commandes | Action |
+|---|---|
+| `1`, `2`, `3` | Choisir une action |
+| `←`, `→` | Changer de cible |
+| `Entrée` | Ajouter l'action au plan du personnage |
+| `Espace` | Valider ce personnage ; après le dernier, lancer la résolution |
+| `Retour arrière` | Effacer le plan du personnage en cours |
+| `J`, `K`, `L`, `;` | Tenter le bonus de timing du personnage associé |
+
+Les touches de timing sont associées aux personnages du groupe dans l'ordre affiché. L'interface de test est actuellement textuelle, sans sprites ni animations ; elle montre les budgets, les actions planifiées, les PV, les fenêtres ouvertes et le journal du combat.

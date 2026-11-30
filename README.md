@@ -33,5 +33,14 @@ Useful Gradle tasks and flags:
 
 Le système de tour par tour à notches est décrit dans [`docs/turn-based-system.md`](docs/turn-based-system.md). Son architecture technique est détaillée dans [`docs/turn-based-system-technical.md`](docs/turn-based-system-technical.md).
 
+Pour tester le prototype sur ordinateur :
+
+1. Lancer `./gradlew lwjgl3:run`.
+2. Depuis l'écran de la carte, appuyer sur `B` pour ouvrir le combat.
+3. Pendant la planification, choisir une action avec `1`/`2`/`3`, changer de cible avec les flèches, ajouter l'action avec `Entrée`, puis valider le personnage avec `Espace`.
+4. Pendant la résolution, utiliser `J`, `K`, `L` ou `;` pour tenter le bonus de timing du personnage correspondant.
+
+`Retour arrière` efface le plan complet du personnage en cours. Les commandes détaillées et les règles sont dans le [guide du combat](docs/turn-based-system.md).
+
 Note that most tasks that are not specific to a single project can be run with `name:` prefix, where the `name` should be replaced with the ID of a specific project.
 For example, `core:clean` removes `build` folder only from the `core` project.
