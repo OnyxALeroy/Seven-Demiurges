@@ -69,11 +69,11 @@ cumul = 0
 pour chaque requête :
     suivant = cumul + action.notchCost()
     start = endTime(cumul, speed)
-    end   = endTime(suivant, speed)
+    end   = endTime(suivant, speed) // instant de timing ; résolution après fermeture de la fenêtre
     cumul = suivant
 ```
 
-Les actions d'un même acteur ne se chevauchent jamais, mais les acteurs partagent la même timeline continue. `ActionIntent` est mutable par nécessité : `setTarget()` gère le retarget, `setBonus()` enregistre le timing, `markResolved()` garantit qu'une action ne résout qu'une fois. Ses champs `startTime` et `endTime` sont des flottants exprimés en secondes.
+Les actions d'un même acteur ne se chevauchent jamais, mais les acteurs partagent la même timeline continue. `endTime` désigne le centre de la fenêtre de timing et l'effet de toute action est appliqué à sa fermeture (`endTime + windowHalfWidth`), ce qui conserve l'ordre prévu entre actions simultanées. `ActionIntent` est mutable par nécessité : `setTarget()` gère le retarget, `setBonus()` enregistre le timing, `markResolved()` garantit qu'une action ne résout qu'une fois. Ses champs `startTime` et `endTime` sont des flottants exprimés en secondes.
 
 ### Actions et bonus
 
@@ -139,11 +139,11 @@ flowchart TD
 
 ### Métronome et fin de tour
 
-`NotchClock` conserve son rôle de repère : `getNotch()` renvoie `min(7, floor(time / notchDuration) + 1)` et `advance()` émet les repères franchis. Il détermine aussi la fin du tour via `turnDuration()`, qui inclut la queue de fin de dernière fenêtre. Il ne fixe plus les instants de résolution des actions : ceux-ci viennent de `ActionIntent.endTime`.
+`NotchClock` conserve son rôle de repère : `getNotch()` renvoie `min(7, floor(time / notchDuration) + 1)` et `advance()` émet les repères franchis. Il détermine aussi la fin du tour via `turnDuration()`, qui inclut la queue de fin de dernière fenêtre. Les instants de timing viennent de `ActionIntent.endTime` ; le moteur applique les effets à `endTime + windowHalfWidth` pour laisser la fenêtre entière ouverte et conserver l'ordre prévu entre les actions.
 
 ### Attribution des bonus
 
-`findOpenIntent()` cherche un intent non résolu dont l'acteur correspond à l'appui et dont `endTime` vérifie `|press.time() - endTime| <= windowHalfWidth`. `tierFor()` retourne `PERFECT` si l'écart est inférieur à `windowHalfWidth × perfectRatio`, sinon `GOOD`. Le premier appui valide gagne grâce au test `!intent.hasBonus()` ; les touches non bindées sont ignorées par `BattleInput.press()`.
+`findOpenIntent()` cherche un intent non résolu dont l'acteur correspond à l'appui et dont `endTime` vérifie `|press.time() - endTime| <= windowHalfWidth`. `tierFor()` retourne `PERFECT` si l'écart est inférieur à `windowHalfWidth × perfectRatio`, sinon `GOOD`. Le premier appui valide gagne grâce au test `!intent.hasBonus()` ; les touches non bindées sont ignorées par `BattleInput.press()`. Les effets attendent la fin de cette fenêtre afin que les appuis de sa moitié tardive soient pris en compte. L'IA n'obtient toujours aucun bonus.
 
 ### Résolution
 
@@ -205,6 +205,5 @@ Les tests sont headless : ils injectent une `BattleConfig` courte et appellent `
 - `BattleHud.rebuildRows()` recrée les labels à chaque frame. C'est simple et suffisant pour six combattants, mais ce serait le premier point à optimiser pour une vraie interface.
 - Le HUD propose trois actions codées en dur dans `BattleActions` ; le moteur, lui, accepte n'importe quelle implémentation de `BattleAction`.
 - Le tri des intents est linéaire à chaque soumission, pas à chaque sous-pas : le coût reste trivial à cette échelle.
-- La résolution tombe au centre de la fenêtre d'input ; la seconde moitié de la fenêtre ne peut donc pas servir à obtenir un bonus. Rendre la fenêtre entière utilisable serait un correctif séparé.
 - L'équilibrage avec `R = 8` doit être rejoué : les ennemis rapides agissent désormais plus souvent, et la Brute est limitée à une seule action courte par tour.
 - Pas de gamepad, pas de sauvegarde de bataille, pas d'annulation de plan, pas de tap tempo : la fenêtre unique à trois paliers est volontairement le minimum jouable.

@@ -190,7 +190,7 @@ public final class BattleManager {
                 intent.markResolved();
                 continue;
             }
-            if (now < intent.getEndTime()) continue;
+            if (now < intent.getEndTime() + config.windowHalfWidth()) continue;
 
             if (!intent.getTarget().isAlive()) {
                 BattleEntity replacement = findReplacement(intent);

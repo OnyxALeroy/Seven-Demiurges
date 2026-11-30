@@ -9,8 +9,8 @@ Un tour dure **7 notches de référence**, soit 4,2 s d'accrétion plus une queu
 ## Déroulé d'un tour
 
 1. **Planification** : le joueur choisit, pour chacun de ses personnages, une séquence d'actions et leurs cibles. L'IA construit les plans ennemis de la même manière. La file est plafonnée au budget de l'entité ; aucune action ne peut être modifiée ensuite.
-2. **Résolution** : une action de coût cumulé `C` résout à l'instant `C * 0.6 * 8 / speed`. Un personnage ne peut pas entamer une nouvelle action avant la fin de la précédente. Les repères de 0,6 s restent affichés, mais les actions se placent librement entre eux.
-3. **Input** : peu avant la résolution d'une action joueur, une fenêtre de ~240 ms s'ouvre. Une touche est associée à chaque personnage jouable (3 ou 4). Le premier appui valide lors de la fenêtre attribue un palier de bonus.
+2. **Résolution** : une action de coût cumulé `C` a son instant de timing à `C * 0.6 * 8 / speed`. Son effet est appliqué à la fermeture de la fenêtre de timing, soit 120 ms après cet instant. Un personnage ne peut pas entamer une nouvelle action avant la fin de la précédente. Les repères de 0,6 s restent affichés, mais les actions se placent librement entre eux.
+3. **Input** : une fenêtre de ~240 ms centrée sur l'instant de timing d'une action joueur. Une touche est associée à chaque personnage jouable (3 ou 4). Le premier appui valide dans toute la fenêtre attribue un palier de bonus.
 4. **Fin de tour** : à la fin de la durée fixe du tour, on recommence une phase de planification, sauf si une équipe est éteinte.
 
 ## Bonus de timing

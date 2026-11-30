@@ -286,6 +286,17 @@ class BattleManagerTest {
     }
 
     @Test
+    void inputDuringTheLateHalfOfTheWindowGrantsBonus() {
+        TimingSetup setup = timingSetup();
+
+        advance(setup.manager(), 1.15f);
+        setup.manager().getInput().press(Keys.J, setup.manager().getTime());
+        advance(setup.manager(), 0.2f);
+
+        assertEquals(88, setup.enemy().getCurrentHp());
+    }
+
+    @Test
     void missingInputKeepsBaseEffect() {
         TimingSetup setup = timingSetup();
 
