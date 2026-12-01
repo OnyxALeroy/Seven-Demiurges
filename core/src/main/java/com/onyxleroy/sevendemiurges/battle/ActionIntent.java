@@ -11,6 +11,7 @@ public final class ActionIntent {
     private BattleEntity target;
     private BonusTier bonus;
     private boolean resolved;
+    private boolean cancelled;
 
     public ActionIntent(BattleEntity actor, BattleAction action, BattleEntity target,
                         float startTime, float endTime) {
@@ -64,7 +65,16 @@ public final class ActionIntent {
         return resolved;
     }
 
+    public boolean isCancelled() {
+        return cancelled;
+    }
+
     public void markResolved() {
         resolved = true;
+    }
+
+    public void markCancelled() {
+        resolved = true;
+        cancelled = true;
     }
 }

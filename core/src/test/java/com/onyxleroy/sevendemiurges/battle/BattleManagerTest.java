@@ -188,6 +188,9 @@ class BattleManagerTest {
         advance(manager, 4f);
 
         assertEquals(hero.getMaxHp(), hero.getCurrentHp());
+        assertTrue(manager.getIntents().stream().anyMatch(ActionIntent::isCancelled));
+        assertTrue(manager.drainEvents().stream()
+            .anyMatch(event -> event.type() == BattleEvent.Type.ACTION_CANCELLED));
     }
 
     @Test
@@ -303,6 +306,7 @@ class BattleManagerTest {
         advance(setup.manager(), 1.5f);
 
         assertEquals(90, setup.enemy().getCurrentHp());
+        assertEquals(BonusTier.MISS, setup.manager().getIntents().get(0).getBonus());
     }
 
     @Test

@@ -187,7 +187,7 @@ public final class BattleManager {
         for (ActionIntent intent : intents) {
             if (intent.isResolved()) continue;
             if (!intent.getActor().isAlive()) {
-                intent.markResolved();
+                cancelIntent(intent, "acteur K.O.");
                 continue;
             }
             if (now < intent.getEndTime() + config.windowHalfWidth()) continue;
@@ -195,7 +195,7 @@ public final class BattleManager {
             if (!intent.getTarget().isAlive()) {
                 BattleEntity replacement = findReplacement(intent);
                 if (replacement == null) {
-                    intent.markResolved();
+                    cancelIntent(intent, "aucune cible disponible");
                     continue;
                 }
                 intent.setTarget(replacement);
@@ -207,6 +207,7 @@ public final class BattleManager {
             } else {
                 tier = BonusTier.NONE;
             }
+            intent.setBonus(tier);
 
             if (openWindows.remove(intent)) {
                 events.add(BattleEvent.windowClosed(turn, clock.getNotch(), intent));
@@ -222,6 +223,11 @@ public final class BattleManager {
             }
             if (checkBattleEnd()) return;
         }
+    }
+
+    private void cancelIntent(ActionIntent intent, String reason) {
+        intent.markCancelled();
+        events.add(BattleEvent.actionCancelled(turn, clock.getNotch(), intent, reason));
     }
 
     private BattleEntity findReplacement(ActionIntent intent) {
@@ -257,6 +263,11 @@ public final class BattleManager {
     private void finish(BattleResult battleResult) {
         this.result = battleResult;
         this.state = battleResult == BattleResult.VICTORY ? State.VICTORY : State.DEFEAT;
+        for (ActionIntent intent : intents) {
+            if (!intent.isResolved()) {
+                cancelIntent(intent, "combat termine");
+            }
+        }
         events.add(BattleEvent.battleEnded(turn, battleResult.name()));
     }
 

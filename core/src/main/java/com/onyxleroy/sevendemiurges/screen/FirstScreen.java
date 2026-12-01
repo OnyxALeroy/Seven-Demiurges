@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.onyxleroy.sevendemiurges.battle.BattleFactory;
 import com.onyxleroy.sevendemiurges.data.MapData;
 import com.onyxleroy.sevendemiurges.world.MapLayerType;
 import com.onyxleroy.sevendemiurges.world.TilesetManager;
@@ -54,8 +55,10 @@ public class FirstScreen implements Screen {
     @Override
     public void render(float delta) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.B)) {
-            ((Game) Gdx.app.getApplicationListener()).setScreen(new BattleScreen());
-            dispose();
+            Game game = (Game) Gdx.app.getApplicationListener();
+            game.setScreen(new BattleScreen(
+                BattleFactory::createDefaultBattle,
+                () -> game.setScreen(this)));
             return;
         }
 
@@ -71,7 +74,7 @@ public class FirstScreen implements Screen {
 
     @Override
     public void resize(int width, int height) {
-        if(width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0 || camera == null) return;
         // Adjust the camera if the player resizes the window
         camera.setToOrtho(false, width, height);
     }
@@ -88,15 +91,25 @@ public class FirstScreen implements Screen {
 
     @Override
     public void hide() {
-        // This method is called when another screen replaces this one.
+        disposeResources();
     }
 
     @Override
     public void dispose() {
+        disposeResources();
+    }
+
+    private void disposeResources() {
         if (hintFont != null) hintFont.dispose();
+        hintFont = null;
         if (batch != null) batch.dispose();
+        batch = null;
         if (tiledMap != null) tiledMap.dispose();
+        tiledMap = null;
         tilesetManager.dispose();
         if (mapRenderer != null) mapRenderer.dispose();
+        mapRenderer = null;
+        worldMap = null;
+        camera = null;
     }
 }

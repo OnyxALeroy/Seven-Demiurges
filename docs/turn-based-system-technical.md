@@ -81,7 +81,7 @@ pour chaque requête :
     cumul = suivant
 ```
 
-Les intervalles d'actions d'un acteur s'enchaînent sans se chevaucher ; tous les acteurs partagent la même timeline. Pour les joueurs, `endTime` est le centre de la fenêtre de timing ; pour l'IA, c'est l'instant de timing prévu, sans fenêtre ni input. L'effet de toute action est appliqué à `endTime + windowHalfWidth`, ce qui conserve l'ordre prévu entre les actions simultanées. `ActionIntent` garde ses temps et son acteur/action fixes ; `setTarget()` permet le retarget, `setBonus()` enregistre le timing et `markResolved()` empêche une seconde résolution. Les temps sont des secondes (`float`).
+Les intervalles d'actions d'un acteur s'enchaînent sans se chevaucher ; tous les acteurs partagent la même timeline. Pour les joueurs, `endTime` est le centre de la fenêtre de timing ; pour l'IA, c'est l'instant de timing prévu, sans fenêtre ni input. L'effet de toute action est appliqué à `endTime + windowHalfWidth`, ce qui conserve l'ordre prévu entre les actions simultanées. `ActionIntent` garde ses temps et son acteur/action fixes ; `setTarget()` permet le retarget, `setBonus()` enregistre le résultat de timing, et l'intent distingue action résolue et annulée. Les temps sont des secondes (`float`).
 
 `AIController` construit les plans ennemis de façon déterministe : chaque ennemi vise le premier membre vivant du groupe, choisit `Frappe lourde` si son budget restant l'autorise, sinon `Coup rapide`, et répète jusqu'à épuiser son budget. Cette IA de démonstration n'utilise ni soin, ni input de timing.
 
@@ -93,7 +93,7 @@ Les intervalles d'actions d'un acteur s'enchaînent sans se chevaucher ; tous le
 
 ### Événements et entrées
 
-`BattleEvent` est un `record` à huit champs dont la plupart sont `null` selon le type. Des factories statiques (`turnStarted`, `notchStarted`, `windowOpened`, `actionResolved`, `entityDied`…) évitent aux appelateurs de construire ces objets à la main. Les champs non utilisés restent `null` : c'est un choix de simplicité, pas un modèle d'événements typé par sous-classes.
+`BattleEvent` est un `record` à huit champs dont la plupart sont `null` selon le type. Des factories statiques (`turnStarted`, `notchStarted`, `windowOpened`, `actionResolved`, `actionCancelled`, `entityDied`…) évitent aux appelateurs de construire ces objets à la main. Les champs non utilisés restent `null` : c'est un choix de simplicité, pas un modèle d'événements typé par sous-classes.
 
 `BattleInput` définit `Press(keyCode, entity, time)`. `bind()` associe un code de touche à une entité, `press()` ajoute un appui horodaté dans une `ArrayDeque`, `drain()` vide la file. Le timestamp est fourni par l'appelant : la simulation ne lit jamais `Gdx.input` directement. La fenêtre accepte un appui si `abs(press.time - endTime) <= windowHalfWidth`; le premier appui valide fixe le bonus.
 
@@ -159,13 +159,13 @@ flowchart TD
 
 ### Résolution
 
-`resolveDue()` parcourt les intents triés. Une action n'est due qu'à `endTime + windowHalfWidth`. Trois cas sont gérés avant d'appliquer l'effet :
+`resolveDue()` parcourt les intents triés. Une action n'est due qu'à `endTime + windowHalfWidth`. Deux cas d'annulation sont vérifiés avant d'appliquer l'effet :
 
-- acteur mort → l'action est marquée résolue sans effet ;
+- acteur mort → l'action est marquée annulée sans effet ;
 - cible morte → `findReplacement()` cherche le premier vivant du même camp pour une action `ALLY` ou `ENEMY`, ou l'acteur lui-même pour `SELF` ; s'il n'y en a pas, l'action est annulée ;
-- sinon, le bonus est choisi : `intent.getBonus()` ou `MISS` pour un joueur, `NONE` pour l'IA.
+- sinon, le résultat est choisi : bonus mémorisé ou `MISS` pour un joueur, `NONE` pour l'IA, puis l'effet est appliqué.
 
-Après `resolve()`, le manager émet `ACTION_RESOLVED`, puis `ENTITY_DIED` si la cible est tombée, puis `BATTLE_ENDED` si `checkBattleEnd()` détecte une équipe éteinte. L'ordre de vérification donne la priorité à la défaite si les deux équipes tombent sur la même résolution.
+Chaque annulation émet `ACTION_CANCELLED` avec une raison lisible. Après `resolve()`, le manager émet `ACTION_RESOLVED`, puis `ENTITY_DIED` si la cible est tombée, puis `BATTLE_ENDED` si `checkBattleEnd()` détecte une équipe éteinte. Les autres intents du tour sont alors annulés. L'ordre de vérification donne la priorité à la défaite si les deux équipes tombent sur la même résolution.
 
 ## 6. Événements et présentation
 
@@ -191,13 +191,15 @@ sequenceDiagram
     end
 ```
 
-`BattleScreen.show()` crée le skin, le manager, la bataille de démonstration et le `Stage`. `bindTimingKeys()` associe J, K, L et `;` aux membres du groupe dans leur ordre dans `BattleData`. `render()` applique strictement l'ordre `update → refresh → act → draw`, donc le HUD affiche toujours l'état après simulation. `BattleScreen` implémente `InputProcessor` et délègue `keyDown` au HUD.
+`BattleScreen` reçoit une `Supplier<BattleData>`, une action de retour et, facultativement, un callback de résultat. L'écran ne dépend donc pas de `BattleFactory` ni du mode de carte qui l'a lancé. `show()` crée le skin, le `Stage` et un nouveau manager à partir de la fabrique ; `hide()` libère les ressources et retire son `InputProcessor`. `R` recrée le combat depuis cette même fabrique, `Échap` déclenche le retour, et le résultat final est transmis une seule fois au callback. L'écran qui reprend la main réinstalle son propre gestionnaire d'entrées dans `show()`.
+
+`bindTimingKeys()` associe J, K, L et `;` aux membres du groupe dans leur ordre dans `BattleData`. `render()` applique l'ordre `update → refresh → act → draw`, donc le HUD affiche toujours l'état après simulation. `BattleScreen` implémente `InputProcessor` et délègue les commandes de combat au HUD.
 
 `BattleHud.refresh()` commence par vider la file d'événements, puis détecte un changement de tour pour reconstruire ses plans. En planification, le budget affiché vient de `manager.budgetOf(hero)` ; `finishHero()` construit les plans IA et les soumet avec les plans joueurs. Les actions sont décrites en secondes (`0.00s->1.20s`) ; ces valeurs décrivent l'intervalle et l'instant de timing, pas l'instant d'application de l'effet. La timeline garde ses repères de 0,6 s comme graduations.
 
-`BattleSkin.create()` construit un `Skin` en code avec un `BitmapFont` par défaut et un drawable 1×1 teinté. Ce choix évite de charger `ui/uiskin.json`, dont les fichiers `.fnt` référencent un `font.png` absent du dépôt. Le HUD est donc textuel : aucun sprite de combattant, d'arène ou d'impact n'est encore affiché.
+`BattleSkin.create()` construit un `Skin` en code avec un `BitmapFont` par défaut, une palette de couleurs et des pixels 1×1 utilisés pour dessiner les panneaux et la timeline. Ce choix évite de charger `ui/uiskin.json`, dont les fichiers `.fnt` référencent un `font.png` absent du dépôt. Aucun sprite de combattant, d'arène ou d'impact n'est encore affiché.
 
-Pour tester le combat : lancer `./gradlew lwjgl3:run`, puis appuyer sur `B` depuis `FirstScreen`. Les commandes du HUD sont récapitulées dans le [guide des règles](turn-based-system.md). `FirstScreen.render()` remplace alors l'écran courant par `BattleScreen` et libère ses ressources.
+Pour tester le combat : lancer `./gradlew lwjgl3:run`, puis appuyer sur `B` depuis `FirstScreen`. Les commandes du HUD sont récapitulées dans le [guide des règles](turn-based-system.md). `FirstScreen` fournit une fabrique de combat et une action qui réaffiche l'écran courant au retour ; elle libère ses ressources lorsqu'elle est masquée et les recrée lorsqu'elle réapparaît.
 
 ## 7. Vérification
 
@@ -214,7 +216,7 @@ Les tests sont headless : ils injectent une `BattleConfig` courte et appellent `
 ## 8. Limites connues et évolutions possibles
 
 - Les événements ne pilotent pour l'instant que du texte : aucune animation, aucun son, aucune visualisation de l'impact. Leur file n'est pas poolée.
-- `BattleHud.rebuildRows()` recrée les labels à chaque frame. C'est simple et suffisant pour six combattants, mais ce serait le premier point à optimiser pour une vraie interface.
+- `BattleTimeline` redessine les voies et les marqueurs à chaque frame ; la représentation est conçue pour la petite bataille de démonstration, sans sprites ni animations.
 - Le HUD propose trois actions codées en dur dans `BattleActions` ; le moteur, lui, accepte n'importe quelle implémentation de `BattleAction`.
 - Le tri des intents est linéaire à chaque soumission, pas à chaque sous-pas : le coût reste trivial à cette échelle.
 - L'équilibrage avec `R = 8` doit être rejoué : les ennemis rapides agissent désormais plus souvent, et la Brute est limitée à une seule action courte par tour.

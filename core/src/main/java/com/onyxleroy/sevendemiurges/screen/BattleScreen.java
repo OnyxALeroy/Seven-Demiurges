@@ -1,6 +1,7 @@
 package com.onyxleroy.sevendemiurges.screen;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -8,30 +9,55 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.onyxleroy.sevendemiurges.battle.BattleEntity;
-import com.onyxleroy.sevendemiurges.battle.BattleFactory;
 import com.onyxleroy.sevendemiurges.battle.BattleManager;
+import com.onyxleroy.sevendemiurges.data.BattleData;
 import com.onyxleroy.sevendemiurges.battle.ui.BattleHud;
 import com.onyxleroy.sevendemiurges.battle.ui.BattleSkin;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class BattleScreen implements Screen, InputProcessor {
+    private final Supplier<BattleData> battleFactory;
+    private final Runnable onReturn;
+    private final Consumer<BattleManager.BattleResult> onBattleEnded;
+
     private Skin skin;
     private Stage stage;
     private BattleManager manager;
     private BattleHud hud;
+    private boolean resultReported;
+
+    public BattleScreen(Supplier<BattleData> battleFactory, Runnable onReturn) {
+        this(battleFactory, onReturn, result -> {});
+    }
+
+    public BattleScreen(Supplier<BattleData> battleFactory, Runnable onReturn,
+                        Consumer<BattleManager.BattleResult> onBattleEnded) {
+        this.battleFactory = Objects.requireNonNull(battleFactory, "battleFactory");
+        this.onReturn = Objects.requireNonNull(onReturn, "onReturn");
+        this.onBattleEnded = Objects.requireNonNull(onBattleEnded, "onBattleEnded");
+    }
 
     @Override
     public void show() {
         skin = BattleSkin.create();
-        manager = new BattleManager(BattleFactory.createDefaultBattle());
+        stage = new Stage(new ScreenViewport());
+        startBattle();
+        Gdx.input.setInputProcessor(this);
+    }
+
+    private void startBattle() {
+        manager = new BattleManager(Objects.requireNonNull(battleFactory.get(), "battleFactory result"));
         manager.startBattle();
         bindTimingKeys();
 
-        stage = new Stage(new ScreenViewport());
         hud = new BattleHud(skin, manager);
+        stage.getRoot().clearChildren();
         stage.addActor(hud);
-        Gdx.input.setInputProcessor(this);
+        resultReported = false;
     }
 
     private void bindTimingKeys() {
@@ -50,11 +76,16 @@ public class BattleScreen implements Screen, InputProcessor {
         ScreenUtils.clear(0.03f, 0.04f, 0.06f, 1f);
         stage.act(delta);
         stage.draw();
+
+        if (manager.hasEnded() && !resultReported) {
+            resultReported = true;
+            onBattleEnded.accept(manager.getResult());
+        }
     }
 
     @Override
     public void resize(int width, int height) {
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0 || stage == null) return;
         stage.getViewport().update(width, height, true);
     }
 
@@ -73,16 +104,33 @@ public class BattleScreen implements Screen, InputProcessor {
         if (Gdx.input.getInputProcessor() == this) {
             Gdx.input.setInputProcessor(null);
         }
+        disposeResources();
     }
 
     @Override
     public void dispose() {
+        disposeResources();
+    }
+
+    private void disposeResources() {
         if (stage != null) stage.dispose();
+        stage = null;
         if (skin != null) skin.dispose();
+        skin = null;
+        hud = null;
+        manager = null;
     }
 
     @Override
     public boolean keyDown(int keycode) {
+        if (keycode == Input.Keys.ESCAPE) {
+            onReturn.run();
+            return true;
+        }
+        if (keycode == Input.Keys.R) {
+            startBattle();
+            return true;
+        }
         return hud != null && hud.handleKeyDown(keycode);
     }
 

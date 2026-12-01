@@ -1,6 +1,7 @@
 # Combat à tour par tour et notches
 
 Ce guide explique les règles visibles en jeu. Pour leur implémentation, voir le [guide technique](turn-based-system-technical.md).
+Pour un parcours de lecture rapide et une légende de l'interface, voir le [guide express du combat](guide-lecture-combat.md).
 
 ## L'idée en bref
 
@@ -87,5 +88,7 @@ Depuis la racine du dépôt, lancer `./gradlew lwjgl3:run`, puis appuyer sur **B
 | `Espace` | Valider ce personnage ; après le dernier, lancer la résolution |
 | `Retour arrière` | Effacer le plan du personnage en cours |
 | `J`, `K`, `L`, `;` | Tenter le bonus de timing du personnage associé |
+| `R` | Recommencer le combat de démonstration |
+| `Échap` | Revenir à l'écran qui a lancé le combat |
 
-Les touches de timing sont associées aux personnages du groupe dans l'ordre affiché. L'interface de test est actuellement textuelle, sans sprites ni animations ; elle montre les budgets, les actions planifiées, les PV, les fenêtres ouvertes et le journal du combat.
+Les touches de timing sont associées aux personnages du groupe dans l'ordre affiché. L'interface de test est volontairement minimaliste et sans sprites : elle affiche une voie par combattant, les actions et leurs cibles, les fenêtres de timing, les PV et le curseur de temps commun.

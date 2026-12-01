@@ -17,6 +17,7 @@ public record BattleEvent(
         INPUT_WINDOW_OPENED,
         INPUT_WINDOW_CLOSED,
         ACTION_RESOLVED,
+        ACTION_CANCELLED,
         ENTITY_DIED,
         TURN_ENDED,
         BATTLE_ENDED
@@ -43,6 +44,11 @@ public record BattleEvent(
     public static BattleEvent actionResolved(int turn, int notch, ActionIntent intent, BonusTier bonus) {
         return new BattleEvent(Type.ACTION_RESOLVED, turn, notch,
             intent.getActor(), intent.getTarget(), intent.getAction(), bonus, null);
+    }
+
+    public static BattleEvent actionCancelled(int turn, int notch, ActionIntent intent, String reason) {
+        return new BattleEvent(Type.ACTION_CANCELLED, turn, notch,
+            intent.getActor(), intent.getTarget(), intent.getAction(), null, reason);
     }
 
     public static BattleEvent entityDied(int turn, int notch, BattleEntity entity) {
